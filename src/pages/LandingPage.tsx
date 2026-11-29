@@ -140,6 +140,7 @@ export default function LandingPage() {
     <div className="mx-auto max-w-5xl px-5 pb-24">
       <header className="flex items-center justify-between py-6">
         <span className="font-serif text-xl">{BRAND.name}</span>
+        <Link to="/login" className="text-sm text-amber">Log in</Link>
         <Link to="/studio" className="text-sm text-amber">Open the studio</Link>
       </header>
 
