@@ -134,12 +134,6 @@ const FLOW = [
   ['Files', 'Decoded and processed locally. Nothing is uploaded.'],
 ] as const;
 
-// Placeholder tiers: replace names, prices, and notes with the final plan before launch.
-const PRICING = [
-  { name: 'Preview', price: '$0', note: '30-second previews. No full exports.' },
-  { name: 'Creator', price: '$12 / mo', note: 'Full-track WAV and clean MP4 export' },
-  { name: 'Studio', price: '$29 / mo', note: 'Everything in Creator, for long-form projects' },
-] as const;
 
 export default function LandingPage() {
   return (
@@ -193,19 +187,6 @@ export default function LandingPage() {
         <p className="mt-4 font-mono text-sm">{BRAND.signoff}</p>
       </section>
 
-      <section className="mt-20">
-        <h2 className="font-serif text-3xl">Pricing</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {PRICING.map((t) => (
-            <div key={t.name} className="rounded-2xl border border-line bg-card p-6">
-              <h3 className="font-serif text-xl">{t.name}</h3>
-              <p className="mt-2 font-mono text-2xl text-amber">{t.price}</p>
-              <p className="mt-3 text-sm text-stone">{t.note}</p>
-              <Link to="/studio" className="mt-5 inline-block text-sm text-amber">Start in the studio</Link>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
