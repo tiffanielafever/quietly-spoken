@@ -18,10 +18,15 @@ export default function LoginPage() {
     setLoading(true);
 
     if (mode === 'signup') {
-      const { error } = await supabase.auth.signUp({ email, password });
+      const { data, error } = await supabase.auth.signUp({ email, password });
       setLoading(false);
-      if (error) setError(error.message);
-      else setMessage('Check your email to confirm your account, then log in.');
+      if (error) {
+        setError(error.message);
+      } else if (data.user && data.user.identities && data.user.identities.length === 0) {
+        setError('An account with this email already exists. Log in instead.');
+      } else {
+        setMessage('Check your email to confirm your account, then log in.');
+      }
       return;
     }
 
@@ -29,6 +34,20 @@ export default function LoginPage() {
     setLoading(false);
     if (error) setError(error.message);
     else navigate('/studio', { replace: true });
+  }
+
+  async function handleForgotPassword() {
+    setError('');
+    setMessage('');
+    if (!email) {
+      setError('Enter your email above first.');
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) setError(error.message);
+    else setMessage('If an account exists for that email, a reset link is on its way.');
   }
 
   return (
@@ -39,6 +58,17 @@ export default function LoginPage() {
       <button type="submit" disabled={loading}>
         {loading ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
       </button>
+
+      {mode === 'login' && (
+        <button
+          type="button"
+          onClick={handleForgotPassword}
+          style={{ background: 'none', border: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+        >
+          Forgot password?
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => {
@@ -50,6 +80,7 @@ export default function LoginPage() {
       >
         {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Log in'}
       </button>
+
       {error && <p style={{ color: 'crimson' }}>{error}</p>}
       {message && <p>{message}</p>}
     </form>
