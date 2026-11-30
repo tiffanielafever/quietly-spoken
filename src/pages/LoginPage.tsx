@@ -2,6 +2,21 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 
+async function sendWelcomeOnce(session: any) {
+  const user = session.user;
+  if (user.user_metadata?.welcome_sent) return;
+  const name = user.user_metadata?.full_name || user.email?.split('@')[0] || 'there';
+  const res = await fetch('/api/send-email', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({ template: 'welcome', vars: { name } }),
+  });
+  if (res.ok) await supabase.auth.updateUser({ data: { welcome_sent: true } });
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
@@ -30,10 +45,14 @@ export default function LoginPage() {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (error) setError(error.message);
-    else navigate('/studio', { replace: true });
+    if (error) {
+      setError(error.message);
+    } else {
+      if (data.session) sendWelcomeOnce(data.session).catch(() => {});
+      navigate('/studio', { replace: true });
+    }
   }
 
   async function handleForgotPassword() {
@@ -85,4 +104,4 @@ export default function LoginPage() {
       {message && <p>{message}</p>}
     </form>
   );
-}
+}g
