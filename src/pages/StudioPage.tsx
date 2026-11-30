@@ -361,7 +361,7 @@ export default function StudioPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
             type="file"
-            accept=".mp4,.mov,video/mp4,video/quicktime"
+            accept=".wav,.mp3,.m4a,.mp4,.mov,audio/*,video/mp4,video/quicktime"
             onChange={pick}
             className="text-sm text-stone"
           />
