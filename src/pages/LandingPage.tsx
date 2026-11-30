@@ -151,6 +151,7 @@ export default function LandingPage() {
           <p className="mt-5 max-w-prose text-stone">
             Remove fridge hum, mouth clicks, and room hiss from audio and camera video, entirely in your browser.
           </p>
+          <div className="mt-8 max-w-md"><p className="font-mono text-xs text-sage">Listen: preview</p><audio controls preload="none" src="/preview.m4a" className="mt-3 w-full" /></div>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/studio" className="rounded-xl bg-amber px-5 py-3 font-semibold text-[#1a140d]">Open the studio</Link>
           </div>
