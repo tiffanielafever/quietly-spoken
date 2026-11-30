@@ -179,6 +179,15 @@ export default function LandingPage() {
           ))}
         </dl>
       </section>
+        <section className="mt-20 max-w-md">
+          <h2 className="font-serif text-3xl">Pricing</h2>
+          <div className="mt-6 rounded-2xl border border-line bg-card p-6">
+            <p className="font-mono text-2xl text-amber">$15.99 / mo</p>
+            <p className="mt-3 text-sm text-stone">Full-track WAV and clean MP4 export</p>
+            <Link to="/studio" className="mt-5 inline-block text-sm text-amber">Start in the studio</Link>
+          </div>
+        </section>
+
 
       <section className="mt-20 max-w-2xl">
         <h2 className="font-serif text-3xl">A note from us</h2>
