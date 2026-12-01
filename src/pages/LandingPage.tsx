@@ -197,7 +197,11 @@ export default function LandingPage() {
         </p>
         <p className="mt-4 font-mono text-sm">{BRAND.signoff}</p>
       </section>
-
+      <footer className="mt-20 border-t border-line pt-6 flex flex-wrap gap-5 text-sm text-sage">
+        <Link to="/privacy" className="hover:text-amber">Privacy</Link>
+        <Link to="/terms" className="hover:text-amber">Terms</Link>
+        <a href="mailto:support@quietlyspoken.app" className="hover:text-amber">Contact</a>
+      </footer>
     </div>
   );
 }
