@@ -22,9 +22,12 @@ export default function TermsPage() {
         Free use is limited to short previews. A paid subscription, currently $15.99 per month, unlocks full exports. Prices may change, but we will tell you before a change applies to your subscription.
       </p>
 
-      <h2 className="mt-10 font-serif text-2xl">Payments and cancellation</h2>
+      <h2 className="mt-10 font-serif text-2xl">Payments, cancellation, and refunds</h2>
       <p className="mt-3">
-        Subscriptions renew automatically each month until you cancel. You can cancel at any time, and access continues until the end of the paid period. Refunds are handled as described at the time of purchase.
+        Subscriptions renew automatically each month until you cancel. You can cancel at any time, and access continues until the end of the paid period.
+      </p>
+      <p className="mt-3">
+        Refunds: if a technical failure stops Quietly Spoken from working for you, contact support@quietlyspoken.app within 5 days of the charge, and we will refund that charge. Refunds are not available for other reasons, such as a change of mind or a recording that doesn't come out as you hoped.
       </p>
 
       <h2 className="mt-10 font-serif text-2xl">Acceptable use</h2>
