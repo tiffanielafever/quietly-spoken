@@ -1,8 +1,6 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 
-const PRICE_ID = 'price_1Ug4yuKG8OZ9PKbL2yZDjwVn';
-const LIFETIME_PRICE_ID = 'price_1Ui1vqKG8OZ9PKbLAYk2wBM0';
 const SITE = 'https://www.quietlyspoken.app';
 
 export default async function handler(req: any, res: any) {
@@ -14,7 +12,8 @@ export default async function handler(req: any, res: any) {
   const key = process.env.STRIPE_SECRET_KEY;
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key || !supabaseUrl || !serviceKey) {
+  const priceId = process.env.STRIPE_PRICE_STUDIO;
+  if (!key || !supabaseUrl || !serviceKey || !priceId) {
     console.error('Checkout is missing server environment variables');
     return res.status(500).json({ error: 'Server is not configured' });
   }
@@ -35,7 +34,7 @@ export default async function handler(req: any, res: any) {
     const stripe = new Stripe(key);
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
-      line_items: [{ price: PRICE_ID, quantity: 1 }],
+      line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: userId,
       subscription_data: { metadata: { supabase_user_id: userId } },
       success_url: `${SITE}/studio?checkout=success`,

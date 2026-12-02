@@ -3,8 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 
 export const config = { api: { bodyParser: false } };
 
-const PRICE_ID = 'price_1Ug4yuKG8OZ9PKbL2yZDjwVn';
-const LIFETIME_PRICE_ID = 'price_1Ui1vqKG8OZ9PKbLAYk2wBM0';
+const LIFETIME_PRICE_ID = process.env.STRIPE_PRICE_LIFETIME || '';
 const LIFETIME_CAP = 15;
 
 async function readRawBody(req: any): Promise<Buffer> {
