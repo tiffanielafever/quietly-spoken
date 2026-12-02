@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../supabaseClient';
 
 const tiers = [
   { name: 'Free', price: '$0', note: '3 exports a month, up to 5 minutes each', cta: 'Start free' },
@@ -6,6 +8,47 @@ const tiers = [
 ];
 
 export default function PricingTiers() {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch('/api/lifetime-status')
+      .then((r) => r.json())
+      .then((d) => setRemaining(typeof d.remaining === 'number' ? d.remaining : null))
+      .catch(() => setRemaining(null));
+  }, []);
+
+  const buyLifetime = async () => {
+    setBusy(true);
+    setError('');
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) {
+      window.location.href = '/studio';
+      return;
+    }
+    const res = await fetch('/api/create-checkout-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ plan: 'lifetime' }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body.url) {
+      window.location.href = body.url;
+      return;
+    }
+    setError(body.error || 'Could not start checkout');
+    setBusy(false);
+  };
+
+  const soldOut = remaining === 0;
+  const lifetimeNote = soldOut
+    ? 'Sold out. The first 15 buyers have claimed lifetime access.'
+    : remaining !== null
+      ? `${remaining} of 15 left. Pay once, keep Studio access forever.`
+      : 'First 15 buyers only. Pay once, keep Studio access forever.';
+
   return (
     <section className="mt-20">
       <h2 className="font-serif text-3xl">Pricing</h2>
@@ -18,6 +61,20 @@ export default function PricingTiers() {
             <Link to="/studio" className="mt-5 inline-block text-sm text-amber">{t.cta}</Link>
           </div>
         ))}
+        <div className="rounded-2xl border border-line bg-card p-6">
+          <h3 className="font-serif text-xl">Lifetime</h3>
+          <p className="mt-2 font-mono text-2xl text-amber">$99 one-time</p>
+          <p className="mt-3 text-sm text-stone">{lifetimeNote}</p>
+          <button
+            type="button"
+            onClick={buyLifetime}
+            disabled={busy || soldOut}
+            className="mt-5 inline-block text-sm text-amber disabled:opacity-40"
+          >
+            {soldOut ? 'Sold out' : busy ? 'Opening checkout...' : 'Get lifetime access'}
+          </button>
+          {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+        </div>
       </div>
     </section>
   );

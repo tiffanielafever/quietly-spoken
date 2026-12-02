@@ -104,7 +104,7 @@ export default function StudioPage() {
         .from('subscriptions')
         .select('status')
         .eq('user_id', userId)
-        .in('status', ['active', 'trialing'])
+        .in('status', ['active', 'trialing', 'lifetime'])
         .limit(1);
       if (!cancelled) setIsPaid(!!data && data.length > 0);
     })();

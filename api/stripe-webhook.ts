@@ -25,8 +25,21 @@ async function upsertSubscription(supabase: any, userId: string, sub: any) {
   if (error) throw error;
 }
 
-async function handleLifetimeSale(supabase: any, stripe: Stripe, eventId: string) {
-  // Dedupe: a unique-key violation means Stripe resent an event we already counted
+// Idempotent: running it twice leaves the same row
+async function grantLifetime(supabase: any, userId: string, customerId: string | null) {
+  const { error } = await supabase.from('subscriptions').upsert({
+    user_id: userId,
+    stripe_customer_id: customerId,
+    stripe_subscription_id: null,
+    status: 'lifetime',
+    current_period_end: null,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+async function countLifetimeSale(supabase: any, stripe: Stripe, eventId: string) {
+  // A duplicate event id fails this insert, so each sale is counted once
   const { error: dedupeError } = await supabase
     .from('processed_stripe_events')
     .insert({ id: eventId });
@@ -35,7 +48,7 @@ async function handleLifetimeSale(supabase: any, stripe: Stripe, eventId: string
   const { data: count, error: countError } = await supabase.rpc('increment_lifetime_sales');
   if (countError) throw countError; // Stripe will retry
 
-  if ((count as number) >= LIFETIME_CAP) {
+  if ((count as number) >= LIFETIME_CAP && LIFETIME_PRICE_ID) {
     await stripe.prices.update(LIFETIME_PRICE_ID, { active: false });
   }
 }
@@ -74,15 +87,22 @@ export default async function handler(req: any, res: any) {
   try {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
+      const userId = session.client_reference_id;
 
-      if (session.mode === 'payment' && session.payment_status === 'paid') {
-        await handleLifetimeSale(supabase, stripe, event.id);
-      } else {
-        const userId = session.client_reference_id;
-        if (userId && session.subscription) {
-          const sub = await stripe.subscriptions.retrieve(session.subscription as string);
-          await upsertSubscription(supabase, userId, sub);
+      if (session.mode === 'payment') {
+        if (session.payment_status === 'paid') {
+          if (userId) {
+            await grantLifetime(
+              supabase,
+              userId,
+              typeof session.customer === 'string' ? session.customer : null
+            );
+          }
+          await countLifetimeSale(supabase, stripe, event.id);
         }
+      } else if (userId && session.subscription) {
+        const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+        await upsertSubscription(supabase, userId, sub);
       }
     }
 
