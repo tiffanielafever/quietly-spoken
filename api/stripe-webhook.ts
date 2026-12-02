@@ -3,6 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 
 export const config = { api: { bodyParser: false } };
 
+const LIFETIME_PRICE_ID = 'price_1UhsnPC1hHdLQNg50hK6p2uz';
+const LIFETIME_CAP = 15;
+
 async function readRawBody(req: any): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -20,6 +23,21 @@ async function upsertSubscription(supabase: any, userId: string, sub: any) {
     updated_at: new Date().toISOString(),
   });
   if (error) throw error;
+}
+
+async function handleLifetimeSale(supabase: any, stripe: Stripe, eventId: string) {
+  // Dedupe: a unique-key violation means Stripe resent an event we already counted
+  const { error: dedupeError } = await supabase
+    .from('processed_stripe_events')
+    .insert({ id: eventId });
+  if (dedupeError) return;
+
+  const { data: count, error: countError } = await supabase.rpc('increment_lifetime_sales');
+  if (countError) throw countError; // Stripe will retry
+
+  if ((count as number) >= LIFETIME_CAP) {
+    await stripe.prices.update(LIFETIME_PRICE_ID, { active: false });
+  }
 }
 
 export default async function handler(req: any, res: any) {
@@ -56,10 +74,15 @@ export default async function handler(req: any, res: any) {
   try {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
-      const userId = session.client_reference_id;
-      if (userId && session.subscription) {
-        const sub = await stripe.subscriptions.retrieve(session.subscription as string);
-        await upsertSubscription(supabase, userId, sub);
+
+      if (session.mode === 'payment' && session.payment_status === 'paid') {
+        await handleLifetimeSale(supabase, stripe, event.id);
+      } else {
+        const userId = session.client_reference_id;
+        if (userId && session.subscription) {
+          const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+          await upsertSubscription(supabase, userId, sub);
+        }
       }
     }
 

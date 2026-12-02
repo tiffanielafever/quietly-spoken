@@ -1,7 +1,8 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 
-const PRICE_ID = 'price_1UgPCOKG8OZ9PKbLjiHG4ggu';
+const PRICE_ID = 'price_1UhsgYC1hHdLQNg5OZlBeZeP';
+const LIFETIME_PRICE_ID = 'price_1UhsnPC1hHdLQNg50hK6p2uz';
 const SITE = 'https://www.quietlyspoken.app';
 
 export default async function handler(req: any, res: any) {

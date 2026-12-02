@@ -5,6 +5,8 @@ import { BRAND } from '../brand';
 import { renderCleanWav } from '../lib/dsp';
 import { extractAudioWav, remuxCleanMp4 } from '../lib/ffmpegRemux';
 import { learnNoiseProfile, reduceRoomNoise } from '../lib/roomNoise';
+import { checkExportAllowed, FREE_EXPORTS_PER_MONTH, FREE_MAX_SECONDS } from '../lib/exportLimits';
+import { supabase } from '../supabaseClient';
 
 function download(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -13,22 +15,7 @@ function download(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
-// Free-tier preview limit. Set FREE_TIER to false to test full exports.
-const FREE_TIER = true;
-const FREE_PREVIEW_S = 30;
 
-// Keeps only the first seconds of a buffer for the free tier.
-function clipForTier(buf: AudioBuffer): AudioBuffer {
-  if (!FREE_TIER) return buf;
-  const frames = Math.min(buf.length, Math.round(FREE_PREVIEW_S * buf.sampleRate));
-  if (frames === buf.length) return buf;
-  const ctx = new OfflineAudioContext(buf.numberOfChannels, frames, buf.sampleRate);
-  const out = ctx.createBuffer(buf.numberOfChannels, frames, buf.sampleRate);
-  for (let c = 0; c < buf.numberOfChannels; c++) {
-    out.getChannelData(c).set(buf.getChannelData(c).subarray(0, frames));
-  }
-  return out;
-}
 // Native decode first. FFmpeg extracts the audio track only when the browser cannot read the container.
 async function decodeAudio(file: File): Promise<AudioBuffer> {
   const ctx = new AudioContext();
@@ -93,6 +80,7 @@ export default function StudioPage() {
   const [noiseTo, setNoiseTo] = useState('3');
   const [noiseLearned, setNoiseLearned] = useState(false);
   const [reductionDb, setReductionDb] = useState(10);
+  const [isPaid, setIsPaid] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -104,6 +92,26 @@ export default function StudioPage() {
   const startRef = useRef({ ctxTime: 0, mediaTime: 0, rate: 1 });
   const driftTimerRef = useRef<number | null>(null);
   const profileRef = useRef<Profile | null>(null);
+
+  // Checks the plan once on load. The server re-checks every export, so this only affects the UI and the client-side length check.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id;
+      if (!userId) return;
+      const { data } = await supabase
+        .from('subscriptions')
+        .select('status')
+        .eq('user_id', userId)
+        .in('status', ['active', 'trialing'])
+        .limit(1);
+      if (!cancelled) setIsPaid(!!data && data.length > 0);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const getCtx = () => {
     if (!ctxRef.current) ctxRef.current = new AudioContext();
@@ -265,7 +273,7 @@ export default function StudioPage() {
     clearProfile();
     setStatus(`Loaded ${f.name}. Decoding original audio...`);
     try {
-      buffersRef.current.orig = clipForTier(await decodeAudio(f));
+      buffersRef.current.orig = await decodeAudio(f);
       setStatus(`Loaded ${f.name}. Learn the room noise if you want it removed, then export.`);
     } catch {
       setStatus(`Loaded ${f.name}. Could not decode the original audio for compare.`);
@@ -300,10 +308,19 @@ export default function StudioPage() {
 
   const run = async (kind: 'mp4' | 'wav') => {
     if (!file || busy) return;
+
+    // Checks the plan and monthly count on the server, and the length on the client, before any work starts.
+    try {
+      await checkExportAllowed(file, isPaid);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Export not allowed.');
+      return;
+    }
+
     setBusy(true);
     try {
       setStatus('Decoding audio...');
-      const buf = clipForTier(await decodeAudio(file));
+      const buf = await decodeAudio(file);
       const stereo = buf.numberOfChannels > 1;
       let L = new Float32Array(buf.getChannelData(0));
       let R = stereo ? new Float32Array(buf.getChannelData(1)) : new Float32Array(L);
@@ -356,6 +373,11 @@ export default function StudioPage() {
       <h1 className="mt-6 font-serif text-4xl">{BRAND.name} Studio</h1>
       <div className="mt-6"><SubscribeButton /></div>
       <p className="mt-2 text-stone">Local restoration. Your files never leave this browser.</p>
+      <p className="mt-1 font-mono text-xs text-stone">
+        {isPaid
+          ? 'Plan: Studio. Unlimited exports.'
+          : `Free plan: ${FREE_EXPORTS_PER_MONTH} exports a month, up to ${FREE_MAX_SECONDS / 60} minutes each.`}
+      </p>
 
       <section className="mt-8 rounded-2xl border border-line bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -464,7 +486,7 @@ export default function StudioPage() {
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
-            disabled={!file || busy || FREE_TIER}
+            disabled={!file || busy}
             onClick={() => run('mp4')}
             className="rounded-xl bg-amber px-4 py-2 font-semibold text-[#1a140d] disabled:opacity-40"
           >
