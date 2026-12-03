@@ -13,10 +13,21 @@ export default function PricingTiers() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch('/api/lifetime-status')
-      .then((r) => r.json())
-      .then((d) => setRemaining(typeof d.remaining === 'number' ? d.remaining : null))
-      .catch(() => setRemaining(null));
+    let cancelled = false;
+    const load = () => {
+      fetch('/api/lifetime-status', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled && typeof d.remaining === 'number') setRemaining(d.remaining);
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, []);
 
   const buyLifetime = async () => {
@@ -43,11 +54,11 @@ export default function PricingTiers() {
   };
 
   const soldOut = remaining === 0;
-  const lifetimeNote = soldOut
-    ? 'Sold out. The first 15 buyers have claimed lifetime access.'
-    : remaining !== null
-      ? `${remaining} of 15 left. Pay once, keep Studio access forever.`
-      : 'First 15 buyers only. Pay once, keep Studio access forever.';
+  const lifetimeNote = remaining === null
+    ? 'First 15 buyers only. Pay once, keep Studio access forever.'
+    : soldOut
+      ? 'Sold out. The first 15 buyers have claimed lifetime access.'
+      : `${remaining} of 15 left. Pay once, keep Studio access forever.`;
 
   return (
     <section className="mt-20">
