@@ -19,7 +19,7 @@ export default async function handler(req: any, res: any) {
     : process.env.STRIPE_PRICE_STUDIO;
 
   if (!key || !supabaseUrl || !serviceKey || !priceId) {
-    console.error(`Checkout is missing server environment variables for plan: ${plan}`);
+    console.error(`Checkout missing env: key=${!!key} supabaseUrl=${!!supabaseUrl} serviceKey=${!!serviceKey} priceId=${!!priceId} plan=${plan}`);
     return res.status(500).json({ error: 'Server is not configured' });
   }
 
