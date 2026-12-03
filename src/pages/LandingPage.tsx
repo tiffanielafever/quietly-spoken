@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BRAND } from '../brand';
 import PricingTiers from '../components/PricingTiers';
+import { usePageMeta } from '../lib/usePageMeta';
 
 type Demo = { ctx: AudioContext; dry: GainNode; wet: GainNode; stops: Array<() => void> };
 
@@ -137,6 +138,10 @@ const FLOW = [
 
 
 export default function LandingPage() {
+  usePageMeta(
+    'Quietly Spoken | ASMR Audio Cleanup in Your Browser',
+    'Remove fridge hum, mouth clicks, and room hiss from ASMR audio and video without losing the whisper. Runs locally in your browser, so nothing is uploaded.',
+  );
   return (
     <div className="mx-auto max-w-5xl px-5 pb-24">
       <header className="flex items-center justify-between py-6">
