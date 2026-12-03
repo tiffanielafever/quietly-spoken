@@ -7,6 +7,7 @@ import { extractAudioWav, remuxCleanMp4 } from '../lib/ffmpegRemux';
 import { learnNoiseProfile, reduceRoomNoise } from '../lib/roomNoise';
 import { checkExportAllowed, FREE_EXPORTS_PER_MONTH, FREE_MAX_SECONDS } from '../lib/exportLimits';
 import { supabase } from '../supabaseClient';
+import { usePageMeta } from '../lib/usePageMeta';
 
 function download(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -68,6 +69,10 @@ type Voice = { src: AudioBufferSourceNode; env: GainNode };
 type Profile = { left: Float64Array; right: Float64Array };
 
 export default function StudioPage() {
+  usePageMeta(
+    'Studio: Clean ASMR Audio and Video | Quietly Spoken',
+    'Drop in a camera video, remove hum, mouth clicks, and hiss, then export a clean MP4 or WAV. Your files never leave your browser.',
+  );
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [cleanReady, setCleanReady] = useState(false);
