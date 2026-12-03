@@ -1,20 +1,41 @@
-import { build } from "vite";
+import * as esbuild from "esbuild";
+import { loadEnv } from "vite";
+import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 const OUT = join("dist", "index.html");
-const SSR_DIR = join("dist-ssr");
+const TMP = join("dist-ssr");
+const ENTRY_OUT = join(TMP, "entry-server.cjs");
 const PLACEHOLDER = '<div id="root"></div>';
 
-await build({
-  logLevel: "error",
-  build: { ssr: "src/entry-server.tsx", outDir: SSR_DIR, emptyOutDir: true },
-  ssr: { noExternal: true },
+// Reads VITE_* values from .env files and from Vercel's environment variables
+const env = loadEnv("production", process.cwd(), "VITE_");
+const define = {
+  "import.meta.env.MODE": '"production"',
+  "import.meta.env.PROD": "true",
+  "import.meta.env.DEV": "false",
+  "import.meta.env.SSR": "true",
+};
+for (const [key, value] of Object.entries(env)) {
+  define[`import.meta.env.${key}`] = JSON.stringify(value);
+}
+
+await esbuild.build({
+  entryPoints: ["src/entry-server.tsx"],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  jsx: "automatic",
+  outfile: ENTRY_OUT,
+  define,
+  loader: { ".css": "empty" },
+  logLevel: "warning",
 });
 
 try {
-  const { render } = await import(pathToFileURL(join(SSR_DIR, "entry-server.js")).href);
+  const require = createRequire(import.meta.url);
+  const { render } = require(join(process.cwd(), ENTRY_OUT));
   const rendered = render("/");
 
   const base = readFileSync(OUT, "utf8");
@@ -25,5 +46,5 @@ try {
   writeFileSync(OUT, base.replace(PLACEHOLDER, `<div id="root">${rendered}</div>`));
   console.log(`Prerendered / into ${OUT}`);
 } finally {
-  rmSync(SSR_DIR, { recursive: true, force: true });
+  rmSync(TMP, { recursive: true, force: true });
 }
