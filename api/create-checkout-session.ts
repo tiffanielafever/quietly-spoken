@@ -12,9 +12,14 @@ export default async function handler(req: any, res: any) {
   const key = process.env.STRIPE_SECRET_KEY;
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const priceId = process.env.STRIPE_PRICE_STUDIO;
+
+  const plan = req.body?.plan === 'lifetime' ? 'lifetime' : 'studio';
+  const priceId = plan === 'lifetime'
+    ? process.env.STRIPE_PRICE_LIFETIME
+    : process.env.STRIPE_PRICE_STUDIO;
+
   if (!key || !supabaseUrl || !serviceKey || !priceId) {
-    console.error('Checkout is missing server environment variables');
+    console.error(`Checkout is missing server environment variables for plan: ${plan}`);
     return res.status(500).json({ error: 'Server is not configured' });
   }
 
@@ -30,13 +35,27 @@ export default async function handler(req: any, res: any) {
   }
   const userId = userData.user.id;
 
+  if (plan === 'lifetime') {
+    const { data: sales } = await supabase
+      .from('lifetime_sales')
+      .select('count')
+      .eq('id', 1)
+      .single();
+    if (sales && sales.count >= 15) {
+      return res.status(409).json({ error: 'Sold out' });
+    }
+  }
+
   try {
     const stripe = new Stripe(key);
+    const isLifetime = plan === 'lifetime';
     const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
+      mode: isLifetime ? 'payment' : 'subscription',
       line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: userId,
-      subscription_data: { metadata: { supabase_user_id: userId } },
+      ...(isLifetime
+        ? { payment_intent_data: { metadata: { supabase_user_id: userId, plan: 'lifetime' } } }
+        : { subscription_data: { metadata: { supabase_user_id: userId } } }),
       success_url: `${SITE}/studio?checkout=success`,
       cancel_url: `${SITE}/studio?checkout=cancel`,
     });
