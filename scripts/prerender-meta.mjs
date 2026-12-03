@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const SITE = "https://quietlyspoken.app";
+const SITE = "https://www.quietlyspoken.app";
 const DIST = "dist";
 
 // Keep these in sync with usePageMeta calls in the page components.
