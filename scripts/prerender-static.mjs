@@ -12,7 +12,7 @@ const PLACEHOLDER = '<div id="root"></div>';
 // Reads VITE_* values from .env files and from Vercel's environment variables
 const env = loadEnv("production", process.cwd(), "VITE_");
 const define = {
-  "import.meta.env.MODE": '"production"',
+  "import.meta.env.MODE": "production",
   "import.meta.env.PROD": "true",
   "import.meta.env.DEV": "false",
   "import.meta.env.SSR": "true",
