@@ -1,3 +1,5 @@
+import { PlayerWaveform } from "../components/PlayerWaveform";
+import originalPeaks from "../data/original-peaks.json";
 import { Waveform } from "../components/Waveform";
 import samplePeaks from "../data/sample-peaks.json";
 import { useEffect, useRef, useState } from 'react';
@@ -80,6 +82,19 @@ function HeadphoneConsole() {
   const [on, setOn] = useState(false);
   const [cleaned, setCleaned] = useState(true);
   const demo = useRef<Demo | null>(null);
+  useEffect(() => {
+    const a = document.getElementById('orig-audio') as HTMLAudioElement | null;
+    const b = document.getElementById('clean-audio') as HTMLAudioElement | null;
+    if (!a || !b) return;
+    const onPlayA = () => { b.pause(); b.currentTime = 0; };
+    const onPlayB = () => { a.pause(); a.currentTime = 0; };
+    a.addEventListener('play', onPlayA);
+    b.addEventListener('play', onPlayB);
+    return () => {
+      a.removeEventListener('play', onPlayA);
+      b.removeEventListener('play', onPlayB);
+    };
+  }, []);
 
   useEffect(() => {
     const d = demo.current;
@@ -156,11 +171,10 @@ export default function LandingPage() {
         <div>
           <p className="font-mono text-xs text-sage">ASMR restoration, local only</p>
           <h1 className="mt-4 font-serif text-5xl leading-[1.05]">Whispers that stay close. Hum that stays gone.</h1>
-<div style={{ maxWidth: 560, margin: "24px auto" }}><Waveform peaks={samplePeaks} color="#f4efe6" /></div>
           <p className="mt-5 max-w-prose text-stone">
             Remove fridge hum, mouth clicks, and room hiss from audio and camera video, entirely in your browser.
           </p>
-          <div className="mt-8 grid gap-6 md:grid-cols-2 max-w-3xl"><div><p className="font-mono text-xs text-sage">Original</p><audio controls preload="none" src="/original.m4a" className="mt-3 w-full" /></div><div><p className="font-mono text-xs text-sage">Cleaned</p><audio controls preload="none" src="/preview.m4a" className="mt-3 w-full" /></div></div>
+          <div className="mt-8 grid gap-6 md:grid-cols-2 max-w-3xl"><div><p className="font-mono text-xs text-sage">Original</p><PlayerWaveform audioId="orig-audio" peaks={originalPeaks} color="#a7b8ae" /><audio id="orig-audio" controls preload="none" src="/original.m4a" className="mt-3 w-full" /></div><div><p className="font-mono text-xs text-sage">Cleaned</p><PlayerWaveform audioId="clean-audio" peaks={samplePeaks} color="#f4efe6" /><audio id="clean-audio" controls preload="none" src="/preview.m4a" className="mt-3 w-full" /></div></div>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/studio" className="rounded-xl bg-amber px-5 py-3 font-semibold text-[#1a140d]">Open the studio</Link>
           </div>
