@@ -1,3 +1,5 @@
+import { computePeaks } from "../lib/peaks";
+import { Waveform } from "../components/Waveform";
 import SubscribeButton from '../components/SubscribeButton';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -86,6 +88,8 @@ export default function StudioPage() {
   const [noiseLearned, setNoiseLearned] = useState(false);
   const [reductionDb, setReductionDb] = useState(10);
   const [isPaid, setIsPaid] = useState(false);
+  const [peaks, setPeaks] = useState<number[] | null>(null);
+  useEffect(() => { if (!file) { setPeaks(null); return; } computePeaks(file).then(setPeaks).catch((e) => { console.error("peaks failed:", e); setPeaks(null); }); }, [file]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -414,6 +418,7 @@ export default function StudioPage() {
           </div>
         )}
 
+{peaks && <div className="mt-4"><Waveform peaks={peaks} color="#3a4642" height={64} /></div>}
         {cleanReady && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="text-sm text-stone">Compare:</span>

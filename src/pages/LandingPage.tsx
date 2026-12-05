@@ -1,3 +1,5 @@
+import { Waveform } from "../components/Waveform";
+import samplePeaks from "../data/sample-peaks.json";
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BRAND } from '../brand';
@@ -154,6 +156,7 @@ export default function LandingPage() {
         <div>
           <p className="font-mono text-xs text-sage">ASMR restoration, local only</p>
           <h1 className="mt-4 font-serif text-5xl leading-[1.05]">Whispers that stay close. Hum that stays gone.</h1>
+<div style={{ maxWidth: 560, margin: "24px auto" }}><Waveform peaks={samplePeaks} color="#f4efe6" /></div>
           <p className="mt-5 max-w-prose text-stone">
             Remove fridge hum, mouth clicks, and room hiss from audio and camera video, entirely in your browser.
           </p>
