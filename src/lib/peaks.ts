@@ -1,4 +1,4 @@
-export async function computePeaks(file: File, buckets = 300): Promise<number[]> {
+export async function computePeaks(file: Blob, buckets = 300): Promise<number[]> {
   const data = await file.arrayBuffer();
   const ctx = new AudioContext();
   const audio = await ctx.decodeAudioData(data);

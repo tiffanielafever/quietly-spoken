@@ -116,7 +116,10 @@ export async function reduceRoomNoise(
 ): Promise<Float32Array> {
   const len = channel.length;
   const out = new Float32Array(len);
-  const floor2 = Math.pow(10, -reductionDb / 10); // lowest allowed power gain per bin
+  const depthDb = Math.min(reductionDb, 12); // never cut any bin deeper than 12 dB
+  const floor2 = Math.pow(10, -depthDb / 10); // lowest allowed power gain per bin
+  const prevG2 = new Float64Array(M).fill(1); // last frame's gain per bin
+  const SMOOTH = 0.7; // higher = smoother, slower to react
   const re = new Float64Array(N);
   const im = new Float64Array(N);
   const power = new Float64Array(M);
@@ -136,6 +139,8 @@ export async function reduceRoomNoise(
     for (let k = 0; k < M; k++) {
       let g2 = 1 - (OVER * profile[k]) / Math.max(powerSmooth[k], 1e-20);
       if (g2 < floor2) g2 = floor2;
+      g2 = SMOOTH * prevG2[k] + (1 - SMOOTH) * g2; // blend with last frame so gains can't flicker
+      prevG2[k] = g2;
       const g = Math.sqrt(g2);
       re[k] *= g;
       im[k] *= g;
@@ -158,5 +163,9 @@ export async function reduceRoomNoise(
 
   for (let i = 0; i < len; i++) out[i] /= WIN_SUM;
   onProgress?.(1);
-  return out;
+    let si = 0, so = 0;
+  for (let i = 0; i < len; i++) { si += channel[i] * channel[i]; so += out[i] * out[i]; }
+  console.log('room NR in rms:', Math.sqrt(si / len), 'out rms:', Math.sqrt(so / len),
+    'reductionDb:', reductionDb, 'depthDb:', depthDb);
+return out;
 }
