@@ -1,3 +1,4 @@
+import { LiveWaveform } from "../components/LiveWaveform";
 import { computePeaks } from "../lib/peaks";
 import { Waveform } from "../components/Waveform";
 import SubscribeButton from '../components/SubscribeButton';
@@ -6,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { BRAND } from '../brand';
 import { renderCleanWav } from '../lib/dsp';
 import { extractAudioWav, remuxCleanMp4 } from '../lib/ffmpegRemux';
+import { deepFilterDenoise } from '../lib/deepfilter';
 import { learnNoiseProfile, reduceRoomNoise } from '../lib/roomNoise';
 import { checkExportAllowed, FREE_EXPORTS_PER_MONTH, FREE_MAX_SECONDS } from '../lib/exportLimits';
 import { supabase } from '../supabaseClient';
@@ -89,6 +91,8 @@ export default function StudioPage() {
   const [reductionDb, setReductionDb] = useState(10);
   const [isPaid, setIsPaid] = useState(false);
   const [peaks, setPeaks] = useState<number[] | null>(null);
+  const [playhead, setPlayhead] = useState(0);
+  const [cleanPeaks, setCleanPeaks] = useState<number[] | null>(null);
   useEffect(() => { if (!file) { setPeaks(null); return; } computePeaks(file).then(setPeaks).catch((e) => { console.error("peaks failed:", e); setPeaks(null); }); }, [file]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -130,25 +134,40 @@ export default function StudioPage() {
 
   // Creates the two track gains once. Each track goes to the speakers through its own gain,
   // which is what the Original/Cleaned switch changes.
-  const ensureGains = (ctx: AudioContext) => {
+   const analyserRef = useRef<AnalyserNode | null>(null);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const getAnalyser = (ctx: AudioContext) => {
+    if (!analyserRef.current) {
+      const an = ctx.createAnalyser();
+      an.fftSize = 2048;
+      an.connect(ctx.destination);
+      analyserRef.current = an;
+      setAnalyser(an);
+    }
+    return analyserRef.current;
+  };
+ const ensureGains = (ctx: AudioContext) => {
     const g = trackGainsRef.current;
     const isCleaned = modeRef.current === 'cleaned';
     if (!g.orig) {
       const o = ctx.createGain();
       o.gain.value = isCleaned ? 0 : 1;
-      o.connect(ctx.destination);
+      o.connect(getAnalyser(ctx));
       g.orig = o;
     }
     if (!g.clean) {
       const c = ctx.createGain();
       c.gain.value = isCleaned ? matchGainRef.current : 0;
-      c.connect(ctx.destination);
+      c.connect(getAnalyser(ctx));
       g.clean = c;
     }
   };
 
   // Fades between tracks. No seek, so no click.
+    // Switches tracks and restarts both the audio and the video at 0:00.
   const applyMode = (next: Mode) => {
+        console.log('applyMode', next, 'orig gain', trackGainsRef.current.orig?.gain.value,
+      'clean gain', trackGainsRef.current.clean?.gain.value);
     modeRef.current = next;
     setMode(next);
     const ctx = ctxRef.current;
@@ -157,8 +176,15 @@ export default function StudioPage() {
     const now = ctx.currentTime;
     g.orig.gain.setTargetAtTime(next === 'original' ? 1 : 0, now, 0.01);
     g.clean.gain.setTargetAtTime(next === 'cleaned' ? matchGainRef.current : 0, now, 0.01);
-  };
 
+    // Restart from the beginning so the switch is an A/B comparison, not a jump mid-sentence.
+    const v = videoRef.current;
+    stopVoices();
+    if (v) {
+      v.currentTime = 0;
+      if (!v.paused) startVoices(0, v.playbackRate);
+    }
+  };
   // Fades out and stops every playing source. Used on pause, seek, and restart.
   const stopVoices = () => {
     const ctx = ctxRef.current;
@@ -274,7 +300,7 @@ export default function StudioPage() {
     if (url) URL.revokeObjectURL(url);
     setFile(f);
     setUrl(URL.createObjectURL(f));
-    setCleanReady(false);
+    setCleanReady(false);    setCleanPeaks(null);
     setMode('cleaned');
     modeRef.current = 'cleaned';
     buffersRef.current = {};
@@ -344,10 +370,11 @@ export default function StudioPage() {
           ? await reduceRoomNoise(R, profile.right, reductionDb, (p) => setProgress(split + Math.round(p * (100 - split))))
           : L;
       }
-
+      [L, R] = await deepFilterDenoise([L, R], buf.sampleRate, 0.8, (p) => setProgress(Math.round(p * 100)));
       const span = kind === 'mp4' ? 50 : 100;
       setStatus('Rendering full track...');
       const wav = await renderCleanWav([L, R], buf.sampleRate, (p) => setProgress(Math.round(p * span)));
+      computePeaks(wav).then(setCleanPeaks).catch(() => setCleanPeaks(null));
       const base = file.name.replace(/\.[^.]+$/, '');
 
       // Decode the cleaned WAV so it can play through the same engine as the original
@@ -412,13 +439,15 @@ export default function StudioPage() {
               onPlay={onPlay}
               onPause={onPause}
               onSeeked={onSeeked}
-              onRateChange={onRateChange}
+              onRateChange={onRateChange} onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setPlayhead(v.currentTime / v.duration); }}
               className="aspect-video max-h-[180px] w-full rounded-xl bg-black object-contain"
             />
           </div>
         )}
 
-{peaks && <div className="mt-4"><Waveform peaks={peaks} color="#3a4642" height={64} /></div>}
+<div className="mt-4"><LiveWaveform analyser={analyser} /></div>
+{peaks && (<div className="relative mt-4"><Waveform peaks={peaks} color="#f4efe6" height={64} /><div className="pointer-events-none absolute inset-y-0 w-px bg-amber" style={{ left: `${playhead * 100}%` }} /></div>)}
+{cleanPeaks && <div className="mt-2"><Waveform peaks={cleanPeaks} color="#a7b8ae" height={64} /></div>}
         {cleanReady && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="text-sm text-stone">Compare:</span>
@@ -480,7 +509,7 @@ export default function StudioPage() {
               <input
                 type="range"
                 min={0}
-                max={18}
+                max={24}
                 step={1}
                 value={reductionDb}
                 onChange={(e) => setReductionDb(Number(e.target.value))}

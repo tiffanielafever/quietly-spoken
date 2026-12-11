@@ -19,7 +19,19 @@ function biquad(t: 'notch' | 'hp' | 'bp', f: number, q: number, sr: number): Bq 
     return y;
   };
 }
-
+// Peaking EQ: gainDb below 0 cuts, Q sets the width
+function peaking(f: number, q: number, gainDb: number, sr: number): Bq {
+  const A = Math.pow(10, gainDb / 40), w = (2 * Math.PI * f) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q);
+  const a0 = 1 + al / A;
+  const k0 = (1 + al * A) / a0, k1 = (-2 * c) / a0, k2 = (1 - al * A) / a0;
+  const k3 = (-2 * c) / a0, k4 = (1 - al / A) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => {
+    const y = k0 * x + k1 * x1 + k2 * x2 - k3 * y1 - k4 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    return y;
+  };
+}
 // 5th-percentile room tone: 250 ms frames, digital silence dropped, bottom 5% averaged
 export function noiseFloor([L, R]: Pair, sr: number): number {
   const fl = Math.max(1, Math.round(0.25 * sr)), e: number[] = [];
@@ -35,7 +47,7 @@ export function noiseFloor([L, R]: Pair, sr: number): number {
   return Math.sqrt(e.slice(0, k).reduce((x, y) => x + y, 0) / k);
 }
 
-interface Ch { rg: Float32Array; pb: Float32Array; hn: Bq[]; hp: Bq; dt: Bq; bd: Bq; sk: number; ms: number }
+interface Ch { rg: Float32Array; pb: Float32Array; hn: Bq[]; hp: Bq; lc: Bq; lb: Bq; dt: Bq; bd: Bq; sk: number; ms: number }
 
 function makeChain(src: Pair, sr: number, floor: number) {
   const n = src[0].length, M = Math.max(2, Math.round(0.003 * sr)), LA = M + 2, K = 4095;
@@ -47,7 +59,9 @@ function makeChain(src: Pair, sr: number, floor: number) {
     rg: new Float32Array(K + 1),
     pb: new Float32Array(K + 1),
     hn: [60, 120, 180, 240].map((f) => biquad('notch', f, 35, sr)),
-    hp: biquad('hp', 75, 0.707, sr),
+    hp: biquad('hp', 100, 0.707, sr),
+    lc: peaking(170, 1, -3, sr),
+    lb: peaking(110, 1, -2, sr),
     dt: biquad('bp', 2370, 0.72, sr),
     bd: biquad('bp', 6840, 2.3, sr),
     sk: -1,
@@ -58,12 +72,13 @@ function makeChain(src: Pair, sr: number, floor: number) {
 
   const hum = (c: Ch, x: number) => {
     const y = c.hn[0](x), a = c.hn[3](c.hn[2](c.hn[1](y)));
-    return y + 0.6 * (a - y);
+    return y + 1.0 * (a - y);
   };
 
   // Stage 1: hum notch, then the stereo-linked room expander (one sidechain, one gain for both channels)
   const s1 = (i: number) => {
     let r0 = C[0].hp(hum(C[0], src[0][i])), r1 = C[1].hp(hum(C[1], src[1][i]));
+    r0 = C[0].lb(C[0].lc(r0)), r1 = C[1].lb(C[1].lc(r1));
     const sc = Math.max(Math.abs(r0), Math.abs(r1));
     e2 = kE * e2 + (1 - kE) * sc * sc;
     const l = Math.sqrt(e2) + 1e-9;
