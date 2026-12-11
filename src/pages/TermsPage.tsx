@@ -5,7 +5,7 @@ export default function TermsPage() {
     <div className="mx-auto max-w-2xl px-5 py-16 text-stone">
       <Link to="/" className="text-sm text-amber">Back to Quietly Spoken</Link>
       <h1 className="mt-6 font-serif text-4xl">Terms of Service</h1>
-      <p className="mt-2 font-mono text-xs text-sage">Last updated: November 30, 2026</p>
+      <p className="mt-2 font-mono text-xs text-sage">Last updated: December 11, 2026</p>
 
       <h2 className="mt-10 font-serif text-2xl">Using Quietly Spoken</h2>
       <p className="mt-3">
