@@ -19,7 +19,7 @@ export default function TermsPage() {
 
       <h2 className="mt-10 font-serif text-2xl">Free and paid use</h2>
       <p className="mt-3">
-        Free use is limited to short previews. A paid subscription, currently $15.99 per month, unlocks full exports. Prices may change, but we will tell you before a change applies to your subscription.
+        Free use includes 3 exports per month. Studio is a monthly subscription at $10.99 per month and removes the monthly export limit. Lifetime access is a one-time payment of $99, limited to 15 buyers. Once that limit is reached, the option is no longer offered. Prices may change, but we will tell you before a change applies to your subscription.
       </p>
 
       <h2 className="mt-10 font-serif text-2xl">Payments, cancellation, and refunds</h2>
