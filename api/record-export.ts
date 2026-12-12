@@ -26,7 +26,14 @@ export default async function handler(req: any, res: any) {
     return res.status(401).json({ error: 'Log in first' });
   }
   const userId = userData.user.id;
-
+    // Owner accounts skip the export cap
+  const adminIds = String(process.env.ADMIN_USER_IDS || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (adminIds.includes(userId)) {
+    return res.status(200).json({ ok: true, plan: 'admin' });
+  }
   // Paid plans and lifetime buyers skip the monthly limit
   const { data: subs, error: subError } = await supabase
     .from('subscriptions')
